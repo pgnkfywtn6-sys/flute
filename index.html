@@ -332,7 +332,7 @@ document.addEventListener('keydown',e=>{if(e.target.tagName==='SELECT')return;co
   if(e.key==='Enter'&&mode==='ver')$('bShow').click()});
 
 // Micrófono: detección de tono YIN, limitada al rango del instrumento, con filtro paso banda y mediana
-let stream=null,an=null,raf=0,micOk=0,lastT=0,hist=[],disp=null,lastTxt=0;
+let MAC=null,stream=null,an=null,raf=0,micOk=0,lastT=0,hist=[],disp=null,lastTxt=0;
 const SOUND=()=>({alto:[65,91],dulce:[72,98],trav:[60,93]})[inst()];
 const mf2f=m=>440*2**((m-69)/12);
 const MARG={est:[25,400],nor:[40,280],amp:[60,180]};
@@ -343,12 +343,12 @@ function yin(b,sr,fmin,fmax){let r=0;for(const v of b)r+=v*v;if(Math.sqrt(r/b.le
   let tau=-1;for(let t=Math.max(2,tmin);t<=tmax;t++){if(d[t]<.15){while(t+1<=tmax&&d[t+1]<d[t])t++;tau=t;break}}
   if(tau<0){let mi=1,mt=-1;for(let t=Math.max(2,tmin);t<=tmax;t++)if(d[t]<mi){mi=d[t];mt=t}if(mi>.35)return -1;tau=mt}
   const x1=d[tau-1],x2=d[tau],x3=d[tau+1],den=x1+x3-2*x2;return sr/(den?tau+(x1-x3)/(2*den):tau)}
-function loop(ts){raf=requestAnimationFrame(loop);const buf=new Float32Array(2048);an.getFloatTimeDomainData(buf);
-  const[lo,hi]=SOUND();const f=yin(buf,AC.sampleRate,mf2f(lo-2),mf2f(hi+2));const dt=ts-(lastT||ts);lastT=ts;
+function loop(ts){raf=requestAnimationFrame(loop);const buf=new Float32Array(2048);an.getFloatTimeDomainData(buf);let rms=0;for(const v of buf)rms+=v*v;rms=Math.sqrt(rms/buf.length);
+  const[lo,hi]=SOUND();const f=yin(buf,MAC.sampleRate,mf2f(lo-2),mf2f(hi+2));const dt=ts-(lastT||ts);lastT=ts;
   const[tol,hold]=MARG[$('sMarg').value]||MARG.amp,t=cur?cur.midi+TR():0;
   const need=mode==='auto'?Math.min(hold,periodMs()*.4):hold;
   const prog=v=>{$('hold').style.width=Math.min(100,v/need*100)+'%'};
-  if(f<0){if(hist.length)hist.shift();if(mode!=='auto'){micOk=Math.max(0,micOk-.15*dt);prog(micOk)}if(!hist.length){disp=null;$('heard').textContent='–'}return}
+  if(f<0){if(hist.length)hist.shift();if(mode!=='auto'){micOk=Math.max(0,micOk-.15*dt);prog(micOk)}if(!hist.length){disp=null;$('heard').textContent='–';if(ts-lastTxt>250){lastTxt=ts;$('cents').textContent=MAC.state!=='running'?'Toca la pantalla para activar el audio':rms<.0003?'Sin señal del micrófono':'Escuchando… (nivel '+Math.min(100,Math.round(rms*400))+'%)'}}return}
   hist.push(69+12*Math.log2(f/440));if(hist.length>7)hist.shift();
   const mf=[...hist].sort((x,y)=>x-y)[hist.length>>1],m=Math.round(mf),cents=Math.round((mf-m)*100);
   disp=disp==null||Math.abs(mf-disp)>.6?mf:disp+.15*(mf-disp);
@@ -378,10 +378,18 @@ function renderChips(){const L=autoLog.slice(0,24);
 setInterval(()=>{if(mode!=='auto'||!autoRun||!cur)return;const el=performance.now()-noteStart;$('cd').style.width=Math.min(100,el/periodMs()*100)+'%';if(el>=periodMs())finishAuto()},40);
 function pcName(m,useLet){const pc=((m%12)+12)%12,o=Math.floor(m/12)-1;const map=[[0,0],[0,1],[1,0],[1,1],[2,0],[3,0],[3,1],[4,0],[4,1],[5,0],[5,1],[6,0]];const[l,a]=map[pc];return (useLet?LET:SOL)[l]+(a?'♯':'')+o}
 $('bMic').onclick=async()=>{if(stream){stopMic();return}
-  try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();await AC.resume();stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-    an=AC.createAnalyser();an.fftSize=2048;const[lo,hi]=SOUND(),hp=AC.createBiquadFilter(),lp=AC.createBiquadFilter();hp.type='highpass';hp.frequency.value=mf2f(lo-4);lp.type='lowpass';lp.frequency.value=mf2f(hi+7);AC.createMediaStreamSource(stream).connect(hp).connect(lp).connect(an);hist=[];$('bMic').textContent='Detener micrófono';lastT=0;raf=requestAnimationFrame(loop)}
-  catch(e){$('micMsg').textContent='No se pudo usar el micrófono. Revisa el permiso en Ajustes › Safari › Micrófono (o en los ajustes del sitio) y vuelve a intentarlo.'}};
-function stopMic(){cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('bMic').textContent='Activar micrófono'}
+  try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume().catch(()=>{});
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    // iPad/Safari: contexto propio creado tras abrir el micro (misma frecuencia de muestreo) y grafo conectado a la salida en silencio, si no el analizador recibe ceros
+    if(MAC)try{MAC.close()}catch(e){}
+    MAC=new (window.AudioContext||window.webkitAudioContext)();try{await MAC.resume()}catch(e){}
+    an=MAC.createAnalyser();an.fftSize=2048;const[lo,hi]=SOUND(),hp=MAC.createBiquadFilter(),lp=MAC.createBiquadFilter(),mute=MAC.createGain();hp.type='highpass';hp.frequency.value=mf2f(lo-4);lp.type='lowpass';lp.frequency.value=mf2f(hi+7);mute.gain.value=0;
+    MAC.createMediaStreamSource(stream).connect(hp).connect(lp).connect(an);an.connect(mute).connect(MAC.destination);
+    MAC.onstatechange=()=>{if(MAC&&MAC.state!=='running'&&stream)MAC.resume().catch(()=>{})};
+    hist=[];$('bMic').textContent='Detener micrófono';lastT=0;raf=requestAnimationFrame(loop)}
+  catch(e){stopMic();$('micMsg').textContent='No se pudo usar el micrófono. Revisa el permiso en Ajustes › Safari › Micrófono (o en los ajustes del sitio) y vuelve a intentarlo.'}};
+document.addEventListener('pointerdown',()=>{if(MAC&&stream&&MAC.state!=='running')MAC.resume().catch(()=>{})});
+function stopMic(){cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;if(MAC){try{MAC.close()}catch(e){}MAC=null}$('bMic').textContent='Activar micrófono'}
 
 // Ajustes
 function onPref(){if(this&&this.id==='sInst'){rangeOpts();stopMic()}Object.assign(prefs,{marg:$('sMarg').value,oct:$('cOct').checked,inst2:$('sInst').value,key:sKey.value,lo:$('sLo').value,hi:$('sHi').value,names:$('sNames').value,sig:$('cSig').checked,fing:$('cFing').checked,smart:$('cSmart').checked});save();padLabels();heat();next()}

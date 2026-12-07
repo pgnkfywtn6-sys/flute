@@ -1,6 +1,6 @@
 // Funcionamiento sin conexión: guarda la app y las fuentes en caché.
 // Al cambiar algún archivo, sube VERSION para que el iPad descargue lo nuevo.
-const VERSION = 'flauta-v1';
+const VERSION = 'flauta-v2';
 const APP = ['./', './index.html', './manifest.webmanifest',
   './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png'];
 
