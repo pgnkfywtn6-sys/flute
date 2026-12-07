@@ -1,0 +1,38 @@
+LECTURA PARA FLAUTA — versión instalable para iPad
+=================================================
+
+Contenido
+  index.html             la app
+  manifest.webmanifest   nombre, icono y modo pantalla completa
+  sw.js                  funcionamiento sin conexión
+  icons/                 iconos de la app
+
+1. Publicar en GitHub Pages (gratis, una sola vez)
+  a) Crea una cuenta en https://github.com si no la tienes.
+  b) Pulsa "New repository", ponle de nombre  flauta  y márcalo como Public.
+     Pulsa "Create repository".
+  c) En la página del repositorio pulsa "uploading an existing file" y arrastra
+     TODO el contenido de esta carpeta (index.html, manifest.webmanifest, sw.js
+     y la carpeta icons). Pulsa "Commit changes".
+  d) Ve a Settings > Pages. En "Source" elige "Deploy from a branch",
+     rama  main  y carpeta  / (root). Pulsa Save.
+  e) En uno o dos minutos la app estará en:
+        https://TU-USUARIO.github.io/flauta/
+
+2. Instalar en el iPad
+  a) Abre esa dirección en Safari.
+  b) Pulsa Compartir (cuadrado con flecha) > "Añadir a pantalla de inicio".
+  c) Ábrela desde el icono. La primera vez que uses Tocar o Continuo,
+     acepta el permiso del micrófono.
+  Ábrela una vez con conexión; después funciona también sin internet.
+
+3. Actualizar más adelante
+  Sube el index.html nuevo al repositorio (sustituyendo el anterior) y cambia
+  en sw.js la línea  const VERSION = 'flauta-v1';  por  'flauta-v2'  (y así
+  sucesivamente). Al abrir la app con conexión se descarga la versión nueva;
+  a veces hace falta cerrarla y abrirla dos veces.
+
+Notas
+  - El progreso se guarda dentro de la app instalada, aparte del de Safari.
+  - Si el micrófono no responde: Ajustes > Safari > Micrófono, o borra y
+    vuelve a añadir la app a la pantalla de inicio.
